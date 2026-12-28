@@ -149,7 +149,8 @@ footer b{color:var(--text)}
 .player iframe{width:100%;height:100%;border:0;display:block}
 .toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%) translateY(20px);background:#fff;color:#111;font-weight:800;border-radius:999px;padding:12px 20px;opacity:0;pointer-events:none;transition:.25s;z-index:90;max-width:92vw;text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%)}
-.ad-slot{display:none}
+.ad-slot{display:flex;justify-content:center;margin:18px auto;max-width:100%;overflow:hidden}
+.ad-slot iframe{max-width:100%}
 </style>
 </head>
 <body id="top">
@@ -159,7 +160,7 @@ footer b{color:var(--text)}
 <nav class="navlinks" aria-label="Main">
 <a href="#upcoming">Upcoming</a><a href="#catalog">Trailers</a><a href="#catalog" data-navfilter="full">Full Movies</a><a href="#quiz">Quiz</a><a href="#top10">Top 10</a>
 </nav>
-<span class="count">48 titles</span>
+<span class="count">57 titles</span>
 </div></header>
 
 <main class="wrap">
@@ -189,8 +190,13 @@ footer b{color:var(--text)}
 </div>
 </div>
 
-<!-- Adsterra leaderboard 728x90: paste your own Adsterra code inside this div -->
-<div class="ad-slot" aria-hidden="true"></div>
+<!-- Adsterra leaderboard 728x90 (unit 728x90_1, ID 31984254) — real code, account rokey, zulkermedia.xyz -->
+<div class="ad-slot">
+<script>
+  atOptions = { 'key' : 'bdcb8957de4733bca8c6c6c4c69c6b6a', 'format' : 'iframe', 'height' : 90, 'width' : 728, 'params' : {} };
+</script>
+<script data-cfasync="false" src="https://bauval.org/22/bdcb8957de4733bca8c6c6c4c69c6b6a"></script>
+</div>
 
 <section id="upcoming">
 <p class="kicker">Mark your calendar</p>
@@ -217,8 +223,13 @@ footer b{color:var(--text)}
 <div class="grid" id="grid"></div>
 </section>
 
-<!-- Adsterra rectangle 300x250: paste your own Adsterra code inside this div -->
-<div class="ad-slot" aria-hidden="true"></div>
+<!-- Adsterra rectangle 300x250 (unit 300x250_1, ID 31984256) — real code, account rokey, zulkermedia.xyz -->
+<div class="ad-slot">
+<script>
+  atOptions = { 'key' : 'b88fbafc3f04434026270085b684393d', 'format' : 'iframe', 'height' : 250, 'width' : 300, 'params' : {} };
+</script>
+<script data-cfasync="false" src="https://bauval.org/22/b88fbafc3f04434026270085b684393d"></script>
+</div>
 
 <section id="top10">
 <p class="kicker">Everyone is watching</p>
@@ -241,8 +252,11 @@ footer b{color:var(--text)}
 </div>
 </section>
 
-<!-- Adsterra native slot: paste your own Adsterra native code inside this div -->
-<div class="ad-slot" aria-hidden="true"></div>
+<!-- Adsterra Native Banner (unit NativeBanner_1, ID 31984249) — real code, account rokey, zulkermedia.xyz -->
+<div class="ad-slot">
+<script async fetchpriority="high" data-cfasync="false" src="https://bauval.org/21/7ebbee1767f1002fbc31dae09c06f974"></script>
+<div id="container-7ebbee1767f1002fbc31dae09c06f974"></div>
+</div>
 
 <section id="quiz">
 <p class="kicker">Play &amp; share</p>
@@ -570,5 +584,7 @@ function renderFQ(){
 }
 renderFQ();
 </script>
+<!-- Adsterra Social Bar (unit SocialBar_1, ID 31984248) — real code, account rokey, zulkermedia.xyz -->
+<script data-cfasync="false" src="https://bauval.org/14/9dc705de22a71774b7dc3589f00ba020"></script>
 </body>
 </html>
