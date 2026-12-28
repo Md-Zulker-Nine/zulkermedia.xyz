@@ -113,6 +113,7 @@ h2{font-size:clamp(1.55rem,5vw,2.3rem);margin:4px 0 6px;letter-spacing:-.01em}
 .feed-ad-body{display:flex;justify-content:center;max-width:100%;overflow:hidden;margin:6px auto 14px;min-height:250px}
 .feed-ad-body iframe{max-width:none}
 .feed-ad.collapsed{display:none}
+.feed-ad.collapsed .feed-ad-body{min-height:0;margin:0}
 .top10{display:grid;gap:10px}
 @media(min-width:820px){.top10{grid-template-columns:1fr 1fr}}
 .top-row{display:flex;align-items:center;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px 10px 10px;width:100%;text-align:left;color:var(--text);min-height:64px}
@@ -528,12 +529,34 @@ function loadFeedAd(card){
  setTimeout(function(){collapseFeedAdIfEmpty(card)},4000);
  setTimeout(function(){collapseFeedAdIfEmpty(card)},9000);
 }
+/* Rendered-ad check — content-based, NEVER height-based. The ad body
+   always contains the two injected <script> tags (the atOptions inline
+   script + the Adsterra loader) even when the network is blocked, so
+   children.length is >0 on a blocked ad; and the body's 250px min-height
+   keeps offsetHeight above any threshold. Both old signals lied, which is
+   why blocked cards stayed as blank dark poster-sized cards. A real
+   Adsterra 300x250 render inserts an iframe element (format: iframe);
+   other creatives insert an img/ins element or a wrapper element with
+   content. Script elements are never counted as rendered content. */
+function hasRenderedAd(body){
+ if(!body)return false;
+ if(body.querySelector("iframe,img,ins,object,embed,video"))return true;
+ var els=body.querySelectorAll("*");
+ for(var i=0;i<els.length;i++){
+  var el=els[i];
+  if(el.tagName==="SCRIPT")continue;
+  if(el.children.length||(el.textContent||"").trim())return true;
+ }
+ return false;
+}
 function collapseFeedAdIfEmpty(card){
  if(card.classList.contains("collapsed"))return;
  var body=card.querySelector("[data-feed-ad-body]");
- if(!body)return;
- var kids=body.children.length,visH=body.offsetHeight||0;
- if(!kids||visH<10)card.classList.add("collapsed");
+ if(!body||!hasRenderedAd(body)){
+  /* display:none on the card + min-height removed on the body, so the
+     collapsed card takes no space at all in the grid. */
+  card.classList.add("collapsed");
+ }
 }
 function initFeedAds(){
  if(feedAdObserver)feedAdObserver.disconnect();
@@ -649,8 +672,10 @@ function loadPlayerAd(){
 function collapsePlayerAdIfEmpty(){
  var slot=document.getElementById("playerAd"),body=document.getElementById("playerAdBody");
  if(slot.hidden)return;
- var kids=body.children.length,visH=body.offsetHeight||0;
- if(!kids||visH<10){body.innerHTML="";slot.hidden=true}
+ /* Same content-based check as the feed ads (see hasRenderedAd): the
+    injected <script> tags alone are not a rendered ad, and height is
+    never used — a blocked ad must hide the slot completely. */
+ if(!hasRenderedAd(body)){body.innerHTML="";slot.hidden=true}
 }
 function clearPlayerAd(){
  clearTimeout(playerAdTimer);
