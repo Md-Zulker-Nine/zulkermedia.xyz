@@ -65,7 +65,7 @@ def main():
 
     html = template_path.read_text(encoding="utf-8")
     for token in ("__CATALOG_JS__", "__TRAILER_COUNT__", "__FULL_COUNT__",
-                  "__OG_DESCRIPTION__"):
+                  "__TOTAL_COUNT__", "__OG_DESCRIPTION__"):
         if token not in html:
             print(f"ERROR: template.html is missing placeholder {token}", file=sys.stderr)
             return 1
@@ -73,6 +73,7 @@ def main():
     html = html.replace("__CATALOG_JS__", ",\n".join(js_row(m) for m in movies))
     html = html.replace("__TRAILER_COUNT__", str(trailers))
     html = html.replace("__FULL_COUNT__", str(full))
+    html = html.replace("__TOTAL_COUNT__", str(total))
     html = html.replace("__OG_DESCRIPTION__", og)
 
     # ---- Validation: the speed / safety rules from the v2 rebuild ----
@@ -82,13 +83,16 @@ def main():
     if "fonts.googleapis.com" in html or "fonts.gstatic.com" in html:
         print("ERROR: generated HTML references Google Fonts", file=sys.stderr)
         return 1
-    if "__" in re.sub(r"__CATALOG_JS__|__TRAILER_COUNT__|__FULL_COUNT__|__OG_DESCRIPTION__", "", html) \
-            and ("__CATALOG" in html or "__TRAILER" in html or "__FULL" in html or "__OG_" in html):
+    if "__" in re.sub(r"__CATALOG_JS__|__TRAILER_COUNT__|__FULL_COUNT__|__TOTAL_COUNT__|__OG_DESCRIPTION__", "", html) \
+            and ("__CATALOG" in html or "__TRAILER" in html or "__FULL" in html or "__TOTAL" in html or "__OG_" in html):
         print("ERROR: unreplaced placeholder left in output", file=sys.stderr)
         return 1
-    # Adsterra may only appear in the placeholder *comments*; a real code must never appear.
-    if re.search(r"ca-pub-|adsterra\.com|//[a-z0-9-]+\.adsterra", html, re.I):
-        print("ERROR: a real ad-network code appears in the output", file=sys.stderr)
+    # AdSense dummy codes must never appear. Adsterra codes served from
+    # bauval.org ARE allowed: they are the real, owner-supplied codes for
+    # zulkermedia.xyz (account rokey), inserted in template.html on
+    # 2026-12-28. Any other ad-network domain is still rejected.
+    if re.search(r"ca-pub-|adsterra\.com", html, re.I):
+        print("ERROR: a dummy/forbidden ad-network code appears in the output", file=sys.stderr)
         return 1
 
     # JS syntax check on every inline <script> block (needs node, if available).

@@ -76,6 +76,24 @@ def fetch(url, retries=2, timeout=15):
     return None, b""
 
 
+def resolve_log_path(data_dir):
+    """Return the log file to append to.
+
+    Normally data/update-log.md. In the live repo that path is currently a
+    FOLDER containing update-log.md (data/update-log.md/update-log.md) after
+    a bad upload — appending to a directory would crash with
+    IsADirectoryError. If the path is a directory, log a clear warning and
+    fall back to data/update-log.txt instead of crashing.
+    """
+    log_path = data_dir / "update-log.md"
+    if log_path.is_dir():
+        print("WARNING: data/update-log.md is a directory in this repo "
+              "(not a plain file) — writing the run log to "
+              "data/update-log.txt instead.", file=sys.stderr)
+        return data_dir / "update-log.txt"
+    return log_path
+
+
 def slugify(text):
     s = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
     return s[:60] or "untitled"
@@ -246,7 +264,7 @@ def main():
     data_dir = root / "data"
     catalog_path = data_dir / "movies.json"
     seen_path = data_dir / "seen_ids.json"
-    log_path = data_dir / "update-log.md"
+    log_path = resolve_log_path(data_dir)
     sources_path = Path(args.sources) if args.sources else data_dir / "sources.json"
 
     catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
