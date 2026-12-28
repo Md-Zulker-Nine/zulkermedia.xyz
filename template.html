@@ -121,7 +121,19 @@ h2{font-size:clamp(1.55rem,5vw,2.3rem);margin:4px 0 6px;letter-spacing:-.01em}
 .battle-card.picked{outline:3px solid var(--amber)}
 .quiz-grid{display:grid;gap:16px}
 @media(min-width:900px){.quiz-grid{grid-template-columns:1fr 1fr}}
-.emoji-q{font-size:2.5rem;letter-spacing:.12em;text-align:center;padding:14px 0 6px}
+.clue{font-size:1.08rem;line-height:1.55;text-align:left;padding:16px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;margin:0 0 14px}
+.clue b{color:var(--amber)}
+/* Player ad — strictly non-intrusive: static flow BELOW the player (never
+   absolute/fixed, never over the video, controls, close or share buttons),
+   max 300px wide, centered, collapses to nothing when hidden or empty. */
+.player-ad{position:static;margin:0 auto 14px;text-align:center;max-width:300px;width:100%;overflow:hidden}
+.player-ad[hidden]{display:none;margin:0}
+.player-ad .ad-label{display:block;font-size:.68rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.player-ad-dismiss{float:right;width:28px;height:28px;min-height:28px;border-radius:50%;border:1px solid var(--line);background:var(--panel2);color:var(--muted);font-size:.8rem;line-height:1;cursor:pointer}
+.player-ad-dismiss:hover{color:#fff}
+.player-ad-body{display:flex;justify-content:center;max-width:300px;width:100%;overflow:hidden;margin:0 auto}
+.player-ad-body iframe{max-width:100%}
+.player-ad-body:empty{display:none}
 .qtext{text-align:center;font-weight:800;margin:0 0 14px;color:var(--muted)}
 .opts{display:grid;gap:10px}
 .opt{min-height:50px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-weight:800;padding:12px;text-align:left}
@@ -223,14 +235,9 @@ footer b{color:var(--text)}
 <div class="grid" id="grid"></div>
 </section>
 
-<!-- Adsterra rectangle 300x250 (unit 300x250_1, ID 31984256) — real code, account rokey, zulkermedia.xyz -->
-<div class="ad-slot">
-<script>
-  atOptions = { 'key' : 'b88fbafc3f04434026270085b684393d', 'format' : 'iframe', 'height' : 250, 'width' : 300, 'params' : {} };
-</script>
-<script data-cfasync="false" src="https://bauval.org/22/b88fbafc3f04434026270085b684393d"></script>
-</div>
-
+<!-- NOTE: the 300x250 unit used to sit here as a static rectangle. It was
+     REMOVED on 2026-12-28: the same unit now appears ONLY under the player
+     (lazy, on video start), so it is never shown twice on one page. -->
 <section id="top10">
 <p class="kicker">Everyone is watching</p>
 <h2>Top 10 This Week</h2>
@@ -261,9 +268,9 @@ footer b{color:var(--text)}
 <section id="quiz">
 <p class="kicker">Play &amp; share</p>
 <h2>Movie Quizzes</h2>
-<p class="sub">Guess the movie from emojis, then find out what kind of movie fan you really are.</p>
+<p class="sub">Guess the movie from a short clue, then find out what kind of movie fan you really are.</p>
 <div class="quiz-grid">
-<div class="panel" id="emojiQuiz"></div>
+<div class="panel" id="clueQuiz"></div>
 <div class="panel" id="fanQuiz"></div>
 </div>
 </section>
@@ -288,6 +295,7 @@ footer b{color:var(--text)}
 <div class="modal-head"><h2 id="modalTitle"></h2><button class="close" id="modalClose" type="button" aria-label="Close player">✕</button></div>
 <p class="meta" id="modalMeta" style="margin-top:6px"></p>
 <div class="player" id="player"></div>
+<div class="player-ad" id="playerAd" hidden><button class="player-ad-dismiss" id="playerAdDismiss" type="button" aria-label="Hide this ad">✕</button><span class="ad-label">Advertisement</span><div class="player-ad-body" id="playerAdBody"></div></div>
 <p class="lede" id="modalTag"></p>
 <p class="meta" id="modalWhere"></p>
 <div class="btnrow">
@@ -297,6 +305,18 @@ footer b{color:var(--text)}
 </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
+
+<!-- PLAYER AD (lazy): the EXISTING Adsterra Banner 300x250 code (unit 300x250_1,
+     ID 31984256, account rokey, zulkermedia.xyz) — no new unit was created, and the
+     static 300x250 rectangle was removed from the main page so this unit appears
+     only once, under the player. <template> keeps it inert: it NEVER runs on page
+     load — the player JS injects it only when a video starts playing, and clears
+     it when the player closes. (A <template> is used, not a text/plain script,
+     because the ad code itself contains </script> tags.) -->
+<template id="playerAdCode"><script>
+  atOptions = { 'key' : 'b88fbafc3f04434026270085b684393d', 'format' : 'iframe', 'height' : 250, 'width' : 300, 'params' : {} };
+</script>
+<script data-cfasync="false" src="https://bauval.org/22/b88fbafc3f04434026270085b684393d"></script></template>
 
 <script>
 var SITE="https://zulkermedia.xyz/";
@@ -437,11 +457,69 @@ function openPlayer(m){
  f.setAttribute("allow","accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen");
  f.setAttribute("allowfullscreen","");f.setAttribute("loading","lazy");f.setAttribute("referrerpolicy","strict-origin-when-cross-origin");
  player.appendChild(f);
+ playerAdDismissed=false; /* each new video gets a fresh ad chance; dismiss applies to that video only */
+ loadPlayerAd();
  modal.classList.add("open");document.body.style.overflow="hidden";
  try{history.replaceState(null,"","#watch="+m[0])}catch(e){}
  document.getElementById("modalClose").focus();
 }
+/* Player ad: injected ONLY when a video starts playing, cleared on close.
+   The code lives in a text/plain block (never runs on page load). Scripts
+   pasted via innerHTML do not execute, so each <script> is recreated. */
+/* Player ad: injected ONLY when a video starts playing, cleared on close.
+   The code lives in an inert <template> (never runs on page load). Scripts
+   cloned from a template do not execute, so each <script> is recreated.
+   Non-intrusive by design: the video iframe is created FIRST and starts
+   immediately — the ad loads afterwards and never blocks it. The ad is the
+   existing static 300x250 banner unit (no sound, no autoplay video, no
+   popunder, no interstitial, nothing follows the viewer). If it fails to
+   load the container collapses to nothing. */
+var playerAdDismissed=false,playerAdTimer=null;
+function loadPlayerAd(){
+ var slot=document.getElementById("playerAd"),body=document.getElementById("playerAdBody");
+ var holder=document.getElementById("playerAdCode");
+ body.innerHTML="";
+ if(playerAdDismissed||!holder){slot.hidden=true;return}
+ /* <template> content is a DocumentFragment; older holders were text/plain. */
+ var nodes=holder.tagName==="TEMPLATE"
+  ?Array.prototype.slice.call(holder.content.childNodes)
+  :Array.prototype.slice.call((function(){var d=document.createElement("div");d.innerHTML=holder.textContent;return d})().childNodes);
+ if(!nodes.length){slot.hidden=true;return}
+ nodes.forEach(function(n){
+  if(n.nodeType===1&&n.tagName==="SCRIPT"){
+   var s=document.createElement("script");
+   Array.prototype.forEach.call(n.attributes,function(a){s.setAttribute(a.name,a.value)});
+   if(n.textContent)s.text=n.textContent;
+   body.appendChild(s);
+  }else{body.appendChild(n.cloneNode(true))}
+ });
+ slot.hidden=false;
+ /* Collapse to nothing if the ad never renders (blocked / failed / empty):
+    no empty white box, no broken layout. Checked twice, cheaply. */
+ clearTimeout(playerAdTimer);
+ playerAdTimer=setTimeout(collapsePlayerAdIfEmpty,4000);
+ setTimeout(collapsePlayerAdIfEmpty,9000);
+}
+function collapsePlayerAdIfEmpty(){
+ var slot=document.getElementById("playerAd"),body=document.getElementById("playerAdBody");
+ if(slot.hidden)return;
+ var kids=body.children.length,visH=body.offsetHeight||0;
+ if(!kids||visH<10){body.innerHTML="";slot.hidden=true}
+}
+function clearPlayerAd(){
+ clearTimeout(playerAdTimer);
+ var slot=document.getElementById("playerAd");
+ document.getElementById("playerAdBody").innerHTML="";slot.hidden=true;
+ playerAdDismissed=false;
+}
+document.getElementById("playerAdDismiss").addEventListener("click",function(){
+ /* Dismiss the ad only — the player and the video keep playing untouched. */
+ playerAdDismissed=true;clearTimeout(playerAdTimer);
+ var slot=document.getElementById("playerAd");
+ document.getElementById("playerAdBody").innerHTML="";slot.hidden=true;
+});
 function closePlayer(){
+ clearPlayerAd();
  modal.classList.remove("open");player.innerHTML="";document.body.style.overflow="";
  try{history.replaceState(null,"","#catalog")}catch(e){}
  if(lastFocus&&lastFocus.focus)lastFocus.focus();
@@ -467,35 +545,36 @@ function applyHash(){
 setHero(featured);applyHash();
 window.addEventListener("hashchange",applyHash);
 
-/* quiz 1: guess the movie */
-var EQ=[
-["🚀🌌🏜️🪱",["Dune: Part Two","Avatar: Fire and Ash","Oppenheimer","Kalki 2898 AD"],0],
-["🦸‍♂️⚔️🦸🔴",["John Wick: Chapter 4","Deadpool & Wolverine","Avengers: Doomsday","RRR"],1],
-["🐰🦊🚔🐍",["Inside Out 2","Big Buck Bunny","Zootopia 2","Shrek 5"],2],
-["🧙‍♀️🪄🎶💚",["Wicked: For Good","Stree 2","Charade","Sintel"],0],
-["🕵️🇮🇳🔥💣",["Pathaan","Jawan","Dhurandhar","Animal"],2],
-["👻🏚️😂👑",["Stree 2","The Raja Saab","House on Haunted Hill","Hawa"],1],
-["🐰🥕🌳😈",["Gulliver's Travels","Ice Age: Boiling Point","Big Buck Bunny","Elephants Dream"],2]
+/* quiz 1: guess the movie by the clue — plain-English clues, 4 options each.
+   Every option is a real catalog title; clues are accurate to the films. */
+var CQ=[
+["A brother and sister are attacked in a cemetery, and the survivors barricade themselves in a farmhouse while the dead rise outside.",["Night of the Living Dead","Carnival of Souls","House on Haunted Hill","Nosferatu"],0],
+["A tramp finds an abandoned baby and raises him as his own — until the authorities try to take the boy away.",["The Kid","The General","Sherlock Jr.","Gulliver's Travels"],0],
+["Paul Atreides joins the Fremen of the desert planet Arrakis and rides the giant sandworms to take his revenge.",["Avatar: Fire and Ash","Dune: Part Two","Kalki 2898 AD","Oppenheimer"],1],
+["A jailer hijacks a Mumbai metro train to force the government to pay farmers' debts, while the officer hunting him uncovers a secret from his past.",["Jawan","Pathaan","Dhurandhar","Animal"],0],
+["Gi-hun returns to the deadly children's games one last time, determined to destroy them from the inside.",["Stranger Things 5","Squid Game: Season 3","Now You See Me: Now You Don't","A Quiet Place"],1],
+["Jake Sully's family faces a new Na'vi clan on Pandora — one that worships fire and ash.",["Avatar: Fire and Ash","Zootopia 2","Ice Age: Boiling Point","Shrek 5"],0],
+["Officer Judy Hopps and Nick Wilde chase a mysterious snake through the city — and uncover a secret about Zootopia's past.",["Inside Out 2","Big Buck Bunny","Zootopia 2","Shaun the Sheep: The Beast of Mossy Bottom"],2]
 ];
-var eqI=0,eqScore=0,eqLock=false;
-function renderEQ(){
- var el=document.getElementById("emojiQuiz");
- if(eqI>=EQ.length){
-  el.innerHTML='<div class="result"><p class="kicker">Guess the Movie</p><p class="big">You scored '+eqScore+' / '+EQ.length+'</p><p>'+(eqScore>=6?"Movie master! Almost nothing gets past you.":eqScore>=4?"Sharp eyes, movie fan. Keep watching!":"Good try — the trailers above will train you up.")+'</p><div class="btnrow" style="justify-content:center"><a class="btn btn-wa" target="_blank" rel="noopener" href="'+wa("🧩 I scored "+eqScore+"/"+EQ.length+" on the Guess-the-Movie emoji quiz at Zulker Movies. Can you beat me?",SITE+"#quiz")+'">Challenge friends</a><button class="btn btn-ghost" id="eqAgain" type="button">Play again</button></div></div>';
-  document.getElementById("eqAgain").addEventListener("click",function(){eqI=0;eqScore=0;renderEQ()});
+var cqI=0,cqScore=0,cqLock=false;
+function renderCQ(){
+ var el=document.getElementById("clueQuiz");
+ if(cqI>=CQ.length){
+  el.innerHTML='<div class="result"><p class="kicker">Guess the Movie by the Clue</p><p class="big">You scored '+cqScore+' / '+CQ.length+'</p><p>'+(cqScore>=6?"Movie master! Almost nothing gets past you.":cqScore>=4?"Sharp eyes, movie fan. Keep watching!":"Good try — the trailers above will train you up.")+'</p><div class="btnrow" style="justify-content:center"><a class="btn btn-wa" target="_blank" rel="noopener" href="'+wa("I scored "+cqScore+"/"+CQ.length+" on the Guess-the-Movie clue quiz at Zulker Movies. Can you beat me?",SITE+"#quiz")+'">Challenge friends</a><button class="btn btn-ghost" id="cqAgain" type="button">Play again</button></div></div>';
+  document.getElementById("cqAgain").addEventListener("click",function(){cqI=0;cqScore=0;renderCQ()});
   return;
  }
- var q=EQ[eqI];eqLock=false;
- el.innerHTML='<p class="kicker">Guess the Movie · '+(eqI+1)+' of '+EQ.length+'</p><div class="progress"><i style="width:'+(eqI/EQ.length*100)+'%"></i></div><div class="emoji-q">'+q[0]+'</div><p class="qtext">Which movie is this?</p><div class="opts">'+q[1].map(function(o,i){return '<button class="opt" type="button" data-eq="'+i+'">'+esc(o)+'</button>'}).join("")+'</div>';
- Array.prototype.forEach.call(el.querySelectorAll("[data-eq]"),function(b){
+ var q=CQ[cqI];cqLock=false;
+ el.innerHTML='<p class="kicker">Guess the Movie by the Clue · '+(cqI+1)+' of '+CQ.length+'</p><div class="progress"><i style="width:'+(cqI/CQ.length*100)+'%"></i></div><p class="clue"><b>Clue:</b> '+esc(q[0])+'</p><p class="qtext">Which movie is this?</p><div class="opts">'+q[1].map(function(o,i){return '<button class="opt" type="button" data-cq="'+i+'">'+esc(o)+'</button>'}).join("")+'</div>';
+ Array.prototype.forEach.call(el.querySelectorAll("[data-cq]"),function(b){
   b.addEventListener("click",function(){
-   if(eqLock)return;eqLock=true;var pick=+b.dataset.eq;
-   if(pick===q[2]){eqScore++;b.classList.add("right")}else{b.classList.add("wrong");el.querySelector('[data-eq="'+q[2]+'"]').classList.add("right")}
-   setTimeout(function(){eqI++;renderEQ()},1100);
+   if(cqLock)return;cqLock=true;var pick=+b.dataset.cq;
+   if(pick===q[2]){cqScore++;b.classList.add("right")}else{b.classList.add("wrong");el.querySelector('[data-cq="'+q[2]+'"]').classList.add("right")}
+   setTimeout(function(){cqI++;renderCQ()},1400);
   });
  });
 }
-renderEQ();
+renderCQ();
 
 /* quiz 2: which movie fan are you */
 var FQ=[
