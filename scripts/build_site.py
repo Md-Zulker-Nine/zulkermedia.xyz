@@ -33,6 +33,10 @@ def main():
     ap.add_argument("--root", default=str(Path(__file__).resolve().parent.parent),
                     help="Repo root (contains template.html and data/movies.json)")
     ap.add_argument("--out", default=None, help="Output HTML file (default: <root>/index.html)")
+    ap.add_argument("--allow-player-ad-placeholder", action="store_true",
+                    help="LOCAL TESTING ONLY: build even though __PLAYER_AD_CODE__ is "
+                         "still in template.html. Without this flag the build FAILS "
+                         "if the token is present, so a deploy can never ship it.")
     args = ap.parse_args()
 
     root = Path(args.root)
@@ -70,6 +74,17 @@ def main():
             print(f"ERROR: template.html is missing placeholder {token}", file=sys.stderr)
             return 1
 
+    # Player ad: the __PLAYER_AD_CODE__ token must be replaced with the real
+    # Adsterra 300x250 code before a deploy build. Fail loudly by default so
+    # the placeholder can never ship; --allow-player-ad-placeholder is only
+    # for local testing of the quiz/modal behaviour.
+    if "__PLAYER_AD_CODE__" in html and not args.allow_player_ad_placeholder:
+        print("ERROR: __PLAYER_AD_CODE__ is still in template.html — replace it "
+              "with the real Adsterra 300x250 code before building for deploy "
+              "(or re-run with --allow-player-ad-placeholder for local testing only)",
+              file=sys.stderr)
+        return 1
+
     html = html.replace("__CATALOG_JS__", ",\n".join(js_row(m) for m in movies))
     html = html.replace("__TRAILER_COUNT__", str(trailers))
     html = html.replace("__FULL_COUNT__", str(full))
@@ -95,8 +110,20 @@ def main():
         print("ERROR: a dummy/forbidden ad-network code appears in the output", file=sys.stderr)
         return 1
 
-    # JS syntax check on every inline <script> block (needs node, if available).
-    scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+    # JS syntax check on every inline executable <script> block (needs node,
+    # if available). Only blocks with no type, type="text/javascript" or
+    # type="module" are JS — type="application/ld+json" (JSON-LD) and
+    # type="text/plain" (the player-ad holder) are NOT code, and their
+    # contents must not be parsed as JS, or a deploy build would fail on
+    # the ad code / structured data itself.
+    scripts = []
+    for m in re.finditer(r"<script([^>]*)>(.*?)</script>", html, re.S):
+        attrs, body = m.group(1), m.group(2)
+        tm = re.search(r'type="([^"]*)"', attrs)
+        if tm and tm.group(1) not in ("text/javascript", "module"):
+            continue
+        if body.strip():
+            scripts.append(body)
     for i, block in enumerate(scripts):
         with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as tf:
             tf.write(block)
