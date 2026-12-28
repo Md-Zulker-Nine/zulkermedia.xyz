@@ -1,0 +1,54 @@
+# Daily auto-update for Zulker Movies (zulkermedia.xyz)
+# Runs every day at 01:00 UTC = 09:00 Asia/Kuala_Lumpur.
+# Free tier only: GitHub Actions (public repo, 2,000 min/month) + Python stdlib.
+# No server, no paid service. Direct commit to main -> Cloudflare Pages
+# auto-deploys the site (the Pages project is already connected to main).
+name: Daily auto-update
+
+on:
+  schedule:
+    - cron: "0 1 * * *" # 01:00 UTC = 09:00 Asia/Kuala_Lumpur, every day
+  workflow_dispatch: # manual "Run workflow" button in GitHub Actions tab
+
+permissions:
+  contents: write # needed to commit the updated catalog + rebuilt site
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Update catalog (new trailers from official channels)
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: python3 scripts/update_catalog.py
+
+      - name: Rebuild site from catalog
+        run: python3 scripts/build_site.py
+
+      - name: Commit and push only if something changed
+        run: |
+          git config user.name "Zulker Movies Auto-Update"
+          git config user.email "auto-update@zulkermedia.xyz"
+          git add data/movies.json data/seen_ids.json data/update-log.md index.html
+          if git diff --cached --quiet; then
+            echo "No changes today — nothing to commit."
+            exit 0
+          fi
+          COUNT=$(python3 -c "import json; print(len(json.load(open('data/movies.json'))['movies']))")
+          git commit -m "Auto-update: $(date -u +%Y-%m-%d) — catalog now ${COUNT} titles"
+          # If the push fails (network, concurrent run), log it and stop.
+          # Do NOT retry in a loop — tomorrow's run will try again.
+          if ! git push; then
+            echo "::warning::Auto-update commit was made but the push failed. The next daily run will retry."
+            exit 0
+          fi
