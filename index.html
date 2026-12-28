@@ -103,6 +103,16 @@ h2{font-size:clamp(1.55rem,5vw,2.3rem);margin:4px 0 6px;letter-spacing:-.01em}
 .watch{flex:1;min-height:44px;border:0;border-radius:10px;background:var(--red);color:#fff;font-weight:900}
 .sharebtn{min-width:48px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-weight:900;padding:0 12px}
 .empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:36px 10px;border:1px dashed var(--line);border-radius:var(--radius)}
+/* In-feed ads — same grid cell as a movie card (.card: same width, same
+   rounded corners, same background/border) with a small muted label on
+   top and a 300x250 banner inside. The banner is wider than a phone
+   card, so it is centred and cropped by overflow:hidden — no horizontal
+   overflow at 360-390px. A card that never renders collapses away. */
+.feed-ad{overflow:hidden}
+.feed-ad-label{display:block;font-size:.68rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);padding:12px 14px 0}
+.feed-ad-body{display:flex;justify-content:center;max-width:100%;overflow:hidden;margin:6px auto 14px;min-height:250px}
+.feed-ad-body iframe{max-width:none}
+.feed-ad.collapsed{display:none}
 .top10{display:grid;gap:10px}
 @media(min-width:820px){.top10{grid-template-columns:1fr 1fr}}
 .top-row{display:flex;align-items:center;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px 10px 10px;width:100%;text-align:left;color:var(--text);min-height:64px}
@@ -318,6 +328,16 @@ footer b{color:var(--text)}
 </script>
 <script data-cfasync="false" src="https://bauval.org/22/b88fbafc3f04434026270085b684393d"></script></template>
 
+<!-- IN-FEED AD (lazy): the SAME existing Adsterra Banner 300x250 code
+     (unit 300x250_1, ID 31984256, account rokey, zulkermedia.xyz) as the
+     player ad above — reused here, no new unit created, no popunder.
+     Inert <template>: never runs on page load; the grid JS injects a copy
+     into a feed-ad card only when that card scrolls into view. -->
+<template id="feedAdCode"><script>
+  atOptions = { 'key' : 'b88fbafc3f04434026270085b684393d', 'format' : 'iframe', 'height' : 250, 'width' : 300, 'params' : {} };
+</script>
+<script data-cfasync="false" src="https://bauval.org/22/b88fbafc3f04434026270085b684393d"></script></template>
+
 <script>
 var SITE="https://zulkermedia.xyz/";
 /* slug,title,year,cat,type,src,id,genre,cast,lang,where,tag */
@@ -442,6 +462,10 @@ function posterHTML(m){
  if(t)return '<img src="'+t+'" alt="'+esc(m[1])+' trailer thumbnail" loading="lazy" decoding="async"><span class="badge">'+badge+'</span><span class="miniplay">▶</span>';
  return '<div class="typo"><span class="yr">'+m[2]+' · '+esc(m[3].toUpperCase())+'</span><span class="tt">'+esc(m[1])+'</span><span class="cc">'+esc(m[7])+'</span></div><span class="badge">'+badge+'</span><span class="miniplay">▶</span>';
 }
+/* Declared BEFORE the first renderGrid() call: the observer variable must
+   already exist when the first grid renders, or its later `var x=null`
+   assignment would reset it to null after the first render. */
+var feedAdObserver=null;
 function renderGrid(){
  var q=document.getElementById("search").value.trim().toLowerCase();
  var sort=document.getElementById("sort").value;
@@ -454,14 +478,80 @@ function renderGrid(){
  if(sort==="old")list=list.slice().sort(function(a,b){return a[2]-b[2]});
  if(sort==="az")list=list.slice().sort(function(a,b){return a[1].localeCompare(b[1])});
  document.getElementById("resultCount").textContent="Showing "+list.length+" of "+M.length+" titles";
- document.getElementById("grid").innerHTML=list.length?list.map(function(m){
-  return '<article class="card"><button class="poster" type="button" data-open="'+m[0]+'" aria-label="Play '+esc(m[1])+'">'+posterHTML(m)+'</button>'+
+ if(!list.length){document.getElementById("grid").innerHTML='<div class="empty">No titles match that search. Try another name or category.</div>';return}
+ /* In-feed ads: one ad card after every 4th VISIBLE title (after titles
+    4, 8, 12, ... of the current list). Ads are re-computed on every
+    search/sort/filter, so they always sit at the same interval among the
+    titles actually shown — a short result list (<4 titles) simply gets
+    no ad card, and no ad ever appears in a wrong position. With all
+    57 titles showing, that is 14 ad cards (after 4, 8, …, 56). */
+ var parts=[];
+ list.forEach(function(m,i){
+  parts.push('<article class="card"><button class="poster" type="button" data-open="'+m[0]+'" aria-label="Play '+esc(m[1])+'">'+posterHTML(m)+'</button>'+
   '<div class="card-body"><h3>'+esc(m[1])+'</h3><p class="small">'+m[2]+' · '+esc(m[3])+' · '+esc(m[7])+'</p><p class="small">'+esc(m[8])+'</p><p class="where">📺 '+esc(m[10])+'</p>'+
   '<div class="card-actions"><button class="watch" type="button" data-open="'+m[0]+'">▶ '+(m[4]==="full"?"Watch free":"Trailer")+'</button>'+
-  '<button class="sharebtn" type="button" data-share="'+m[0]+'" aria-label="Share '+esc(m[1])+'">↗ Share</button></div></div></article>';
- }).join(""):'<div class="empty">No titles match that search. Try another name or category.</div>';
+  '<button class="sharebtn" type="button" data-share="'+m[0]+'" aria-label="Share '+esc(m[1])+'">↗ Share</button></div></div></article>');
+  if((i+1)%4===0)parts.push(feedAdHTML((i+1)/4));
+ });
+ document.getElementById("grid").innerHTML=parts.join("");
+ initFeedAds();
 }
 renderGrid();
+
+/* In-feed ads: lazy-load via IntersectionObserver — the ad code lives in
+   an inert <template> and is injected only when the card scrolls near
+   the viewport (200px root margin), never on page load. Each card loads
+   at most once; a card that never renders (blocked / failed / empty)
+   collapses to nothing so the grid never shows an empty box. The code
+   is the EXISTING Adsterra Banner 300x250 unit (300x250_1, ID 31984256,
+   account rokey) — the same unit already used under the player modal.
+   No new unit, no popunder. */
+function feedAdHTML(n){
+ return '<article class="card feed-ad" data-feed-ad="'+n+'"><span class="ad-label feed-ad-label">Advertisement</span><div class="feed-ad-body" data-feed-ad-body></div></article>';
+}
+function loadFeedAd(card){
+ var body=card.querySelector("[data-feed-ad-body]");
+ if(!body||body.dataset.loaded)return;
+ body.dataset.loaded="1";
+ var holder=document.getElementById("feedAdCode");
+ if(!holder){card.classList.add("collapsed");return}
+ var nodes=Array.prototype.slice.call(holder.content.childNodes);
+ if(!nodes.length){card.classList.add("collapsed");return}
+ nodes.forEach(function(n){
+  if(n.nodeType===1&&n.tagName==="SCRIPT"){
+   var s=document.createElement("script");
+   Array.prototype.forEach.call(n.attributes,function(a){s.setAttribute(a.name,a.value)});
+   if(n.textContent)s.text=n.textContent;
+   body.appendChild(s);
+  }else{body.appendChild(n.cloneNode(true))}
+ });
+ setTimeout(function(){collapseFeedAdIfEmpty(card)},4000);
+ setTimeout(function(){collapseFeedAdIfEmpty(card)},9000);
+}
+function collapseFeedAdIfEmpty(card){
+ if(card.classList.contains("collapsed"))return;
+ var body=card.querySelector("[data-feed-ad-body]");
+ if(!body)return;
+ var kids=body.children.length,visH=body.offsetHeight||0;
+ if(!kids||visH<10)card.classList.add("collapsed");
+}
+function initFeedAds(){
+ if(feedAdObserver)feedAdObserver.disconnect();
+ var cards=document.querySelectorAll(".feed-ad[data-feed-ad]");
+ if(!cards.length)return;
+ if(!("IntersectionObserver" in window)){
+  Array.prototype.forEach.call(cards,function(c){loadFeedAd(c)});
+  return;
+ }
+ feedAdObserver=new IntersectionObserver(function(entries){
+  entries.forEach(function(en){
+   if(!en.isIntersecting)return;
+   feedAdObserver.unobserve(en.target);
+   loadFeedAd(en.target);
+  });
+ },{rootMargin:"200px 0px"});
+ Array.prototype.forEach.call(cards,function(c){feedAdObserver.observe(c)});
+}
 
 /* top 10 */
 (function(){
