@@ -3,6 +3,38 @@
   "site": "https://zulkermedia.xyz/",
   "movies": [
     {
+      "slug": "bridgerton-season-5",
+      "title": "Bridgerton: Season 5",
+      "year": 2026,
+      "category": "Hollywood",
+      "type": "trailer",
+      "source": "youtube",
+      "video_id": "ovCGEfTqDdo",
+      "genre": "Official Trailer",
+      "cast": "",
+      "language": "English",
+      "where_to_watch": "Legal OTT / cinema",
+      "tagline": "Bridgerton: Season 5 — official trailer, new on Zulker Movies.",
+      "added": "2026-12-29",
+      "added_via": "auto-update"
+    },
+    {
+      "slug": "3-body-problem-season-2",
+      "title": "3 Body Problem: Season 2",
+      "year": 2026,
+      "category": "Hollywood",
+      "type": "trailer",
+      "source": "youtube",
+      "video_id": "_7NcHgMewJk",
+      "genre": "Official Trailer",
+      "cast": "",
+      "language": "English",
+      "where_to_watch": "Legal OTT / cinema",
+      "tagline": "3 Body Problem: Season 2 — official trailer, new on Zulker Movies.",
+      "added": "2026-12-29",
+      "added_via": "auto-update"
+    },
+    {
       "slug": "phantom-of-the-opera-1925",
       "title": "The Phantom of the Opera",
       "year": 1925,
